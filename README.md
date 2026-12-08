@@ -86,6 +86,7 @@ lead-tracker/
 ├── index.html             # Main application interface
 ├── index.js               # Core logic & Firebase integration
 ├── index.css              # Modern styling with glassmorphism
+├── database.rules.json    # Firebase Realtime Database security rules
 ├── README.md              # Project documentation
 └── .gitignore             # Git ignore configuration
 ```
@@ -115,21 +116,34 @@ python -m http.server 8000
 
 1. Create a Firebase project at [Firebase Console](https://console.firebase.google.com)
 2. Enable Realtime Database
-3. Update the `databaseURL` in `index.js`:
+3. Enable **Authentication → Sign-in method → Anonymous**. Each browser signs in anonymously and its leads are stored under `leads/<uid>`, so users only see and change their own leads.
+4. Update the config in `index.js` with your project's web app settings:
 
 ```javascript
 const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
   databaseURL: "YOUR_FIREBASE_DATABASE_URL",
 };
 ```
 
-4. Set database rules for public access (development only):
+5. Deploy the security rules in [`database.rules.json`](database.rules.json) (paste them into **Realtime Database → Rules**, or run `firebase deploy --only database`). They only let a signed-in user read and write their own `leads/$uid` node, and only accept non-empty strings under 2048 characters. Do not use public `.read: true` / `.write: true` rules.
 
 ```json
 {
   "rules": {
-    ".read": true,
-    ".write": true
+    ".read": false,
+    ".write": false,
+    "leads": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid",
+        "$leadId": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 2048"
+        }
+      }
+    }
   }
 }
 ```
